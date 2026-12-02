@@ -1,5 +1,5 @@
 :root {
-  --bg: #131018;
+  --bg: #000000;
   --surface: #1E1A26;
   --surface-muted: #272233;
   --border: #302A3D;
@@ -9,7 +9,7 @@
   --vibrant-violet: #B63BFF;
   --warm-coral: #FF7B6E;
   --mint-lime: #D0F6B4;
-  --dark-on-pastel: #131018;
+  --dark-on-pastel: #000000;
 
   --accent-blue: var(--pastel-sky);
   --btn-contrast-bg: var(--warm-coral);

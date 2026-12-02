@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = "fitness_tracker_db_v1";
   const BACKUP_META_KEY = "fitness_tracker_backup_meta_v1";
+  const USER_PROFILE_KEY = "fitness_tracker_profile_v1";
   const IDB_NAME = "fitness_tracker_idb";
   const IDB_STORE = "kv";
   const BACKUP_INTERVAL_DAYS = 5;
@@ -249,8 +250,24 @@
     hadLocalStorageAtBoot = Boolean(localStorage.getItem(STORAGE_KEY));
   } catch (_) {}
 
+  function loadUserProfile() {
+    try {
+      const raw = localStorage.getItem(USER_PROFILE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return { userName: "", onboardingDone: false };
+  }
+
+  function saveUserProfile(profile) {
+    try {
+      localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
+    } catch (_) {}
+    idbSet(USER_PROFILE_KEY, profile);
+  }
+
   let db = loadDb();
   let backupMeta = loadBackupMeta();
+  let userProfile = loadUserProfile();
   const sysToday = todayIso();
   const state = {
     activeTab: "today",
@@ -548,6 +565,15 @@
   // --- Render Screens ---
   function render() {
     const main = document.getElementById("main-content");
+    const nav = document.querySelector(".bottom-nav");
+
+    if (!userProfile.onboardingDone) {
+      if (nav) nav.style.display = "none";
+      renderOnboarding(main);
+      return;
+    }
+
+    if (nav) nav.style.display = "flex";
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
     });
@@ -555,6 +581,82 @@
     if (state.activeTab === "today") renderToday(main);
     else if (state.activeTab === "routine") renderRoutine(main);
     else renderHistory(main);
+  }
+
+  function renderOnboarding(main) {
+    main.innerHTML = `
+      <div style="display:flex;flex-direction:column;justify-content:center;min-height:85dvh;gap:16px">
+        <div class="icon-circle" style="width:56px;height:56px;background:var(--vibrant-violet);color:#FFFFFF">
+          ${ICONS.dumbbell}
+        </div>
+        <div>
+          <h1 class="page-title" style="margin:0">Welcome to Fitness Tracker</h1>
+          <div style="font-size:13px;color:var(--text-secondary);margin-top:6px">
+            100% offline workout tracker. Enter your name once and choose how you want to set up your weekly routine.
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:12px;font-weight:600;color:var(--pastel-sky);margin-bottom:8px">Your Name</div>
+          <input id="inp-onboard-name" class="field" type="text" placeholder="Enter your name" value="${escapeHtml(userProfile.userName || "")}" />
+        </div>
+
+        <div class="card">
+          <strong style="font-size:16px">Choose Your Routine</strong>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:6px">
+            Start with the pre-loaded 5-day split (Chest &amp; Triceps, Back &amp; Biceps, Shoulders &amp; Legs) or build your own split day-by-day.
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+            <button id="btn-onboard-custom" class="btn-primary-contrast" style="background:var(--vibrant-violet);color:#FFFFFF;width:100%;padding:14px" type="button" disabled>
+              Set Up My Own Routine
+            </button>
+            <button id="btn-onboard-default" class="btn-primary-contrast" style="background:var(--mint-lime);color:var(--dark-on-pastel);width:100%;padding:14px" type="button" disabled>
+              Use Default Routine
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const nameInput = document.getElementById("inp-onboard-name");
+    const btnCustom = document.getElementById("btn-onboard-custom");
+    const btnDefault = document.getElementById("btn-onboard-default");
+
+    const syncButtons = () => {
+      const ok = nameInput.value.trim().length > 0;
+      btnCustom.disabled = !ok;
+      btnDefault.disabled = !ok;
+    };
+    nameInput.addEventListener("input", syncButtons);
+    syncButtons();
+
+    btnDefault.addEventListener("click", () => {
+      const name = nameInput.value.trim();
+      if (!name) return;
+      userProfile = { userName: name, onboardingDone: true };
+      saveUserProfile(userProfile);
+      state.activeTab = "today";
+      render();
+    });
+
+    btnCustom.addEventListener("click", () => {
+      const name = nameInput.value.trim();
+      if (!name) return;
+      db.routineExercises = [];
+      WEEKDAYS.forEach((d) => {
+        db.schedules[d] = {
+          dayOfWeek: d,
+          workoutTitle: d === "SUNDAY" ? "Rest & Recovery" : "Custom Workout",
+          isRestDay: d === "SUNDAY"
+        };
+      });
+      saveDb(db);
+      userProfile = { userName: name, onboardingDone: true };
+      saveUserProfile(userProfile);
+      state.routineTitleDraftInitialized = false;
+      state.activeTab = "routine";
+      render();
+    });
   }
 
   function renderToday(main) {
@@ -609,6 +711,7 @@
 
     let html = `
       <div>
+        ${userProfile.userName ? `<div style="font-size:17px;font-weight:700;color:var(--pastel-sky);margin-bottom:10px">Hello, ${escapeHtml(userProfile.userName)}</div>` : ""}
         <div class="date-bar">
           <div class="date-pill-wrap ${isPast ? "past" : ""}">
             ${ICONS.calendar}
@@ -809,7 +912,7 @@
         `;
       });
 
-      html += `<button id="btn-add-any-ex" class="cta-add-any" type="button">+ Add Any Exercise to Today</button>`;
+      html += `<button id="btn-add-any-ex" class="cta-add-any" type="button">+ Add Unique Exercise (Today Only)</button>`;
     }
 
     main.innerHTML = html;
@@ -1566,7 +1669,7 @@
     canvas.height = totalH;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#131018";
+    ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, width, totalH);
 
     let y = margin;
@@ -1813,7 +1916,7 @@
     canvas.height = totalH;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#0D0F12";
+    ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, width, totalH);
 
     let y = margin;
@@ -2206,7 +2309,10 @@
       <div class="modal-backdrop" id="modal-bg">
         <div class="modal-sheet">
           <div class="card-title-row">
-            <strong style="font-size:16px">Add Exercise to Workout</strong>
+            <div>
+              <strong style="font-size:16px">Add Unique Exercise</strong>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">Logs for today only \u2014 won't be added to your weekly routine</div>
+            </div>
             <button id="modal-close" class="link-btn" type="button">Close</button>
           </div>
           <input id="picker-search" class="field" type="text" placeholder="Search exercises or type custom name" />
@@ -2439,6 +2545,16 @@
     idbGet(BACKUP_META_KEY).then((storedMeta) => {
       if (storedMeta && storedMeta.lastBackupDate) {
         backupMeta = storedMeta;
+        render();
+      }
+    });
+  }
+
+  if (!userProfile.onboardingDone) {
+    idbGet(USER_PROFILE_KEY).then((storedProfile) => {
+      if (storedProfile && storedProfile.onboardingDone) {
+        userProfile = storedProfile;
+        try { localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(userProfile)); } catch (_) {}
         render();
       }
     });
