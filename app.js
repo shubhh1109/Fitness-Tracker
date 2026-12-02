@@ -4,6 +4,8 @@
   const STORAGE_KEY = "fitness_tracker_db_v1";
   const BACKUP_META_KEY = "fitness_tracker_backup_meta_v1";
   const USER_PROFILE_KEY = "fitness_tracker_profile_v1";
+  const USER_SETTINGS_KEY = "fitness_tracker_settings_v1";
+  const REST_TIMER_PRESETS = [30, 45, 60, 90, 120, 180];
   const IDB_NAME = "fitness_tracker_idb";
   const IDB_STORE = "kv";
   const BACKUP_INTERVAL_DAYS = 5;
@@ -98,6 +100,13 @@
   function formatVolume(vol) {
     const rounded = Math.round(vol * 100) / 100;
     return `${rounded.toLocaleString("en-US", { maximumFractionDigits: 2 })} kg`;
+  }
+
+  function formatRestSeconds(seconds) {
+    const safe = Math.max(0, Math.floor(seconds || 0));
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
   }
 
   function escapeHtml(str) {
@@ -265,9 +274,45 @@
     idbSet(USER_PROFILE_KEY, profile);
   }
 
+  function clampRestSeconds(sec) {
+    const n = parseInt(sec, 10);
+    if (isNaN(n)) return 90;
+    return Math.min(3600, Math.max(5, n));
+  }
+
+  function loadRestSettings() {
+    const defaults = {
+      defaultRestSeconds: 90,
+      autoStartRestTimer: true,
+      timerSoundEnabled: true,
+      timerVibrateEnabled: true
+    };
+    try {
+      const raw = localStorage.getItem(USER_SETTINGS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          defaultRestSeconds: clampRestSeconds(parsed.defaultRestSeconds ?? 90),
+          autoStartRestTimer: parsed.autoStartRestTimer !== false,
+          timerSoundEnabled: parsed.timerSoundEnabled !== false,
+          timerVibrateEnabled: parsed.timerVibrateEnabled !== false
+        };
+      }
+    } catch (_) {}
+    return defaults;
+  }
+
+  function saveRestSettings(settings) {
+    try {
+      localStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(settings));
+    } catch (_) {}
+    idbSet(USER_SETTINGS_KEY, settings);
+  }
+
   let db = loadDb();
   let backupMeta = loadBackupMeta();
   let userProfile = loadUserProfile();
+  let restSettings = loadRestSettings();
   const sysToday = todayIso();
   const state = {
     activeTab: "today",
@@ -559,7 +604,13 @@
     trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
     share: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>`,
     dumbbell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>`,
-    checkSimple: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`
+    checkSimple: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+    timer: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>`,
+    settings: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.78 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+    play: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>`,
+    pause: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`,
+    refresh: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
+    close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`
   };
 
   // --- Render Screens ---
@@ -581,6 +632,7 @@
     if (state.activeTab === "today") renderToday(main);
     else if (state.activeTab === "routine") renderRoutine(main);
     else renderHistory(main);
+    renderRestTimerBar();
   }
 
   function renderOnboarding(main) {
@@ -711,7 +763,18 @@
 
     let html = `
       <div>
-        ${userProfile.userName ? `<div style="font-size:17px;font-weight:700;color:var(--pastel-sky);margin-bottom:10px">Hello, ${escapeHtml(userProfile.userName)}</div>` : ""}
+        <div class="top-greeting-row">
+          ${userProfile.userName ? `<div style="font-size:17px;font-weight:700;color:var(--pastel-sky);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Hello, ${escapeHtml(userProfile.userName)}</div>` : `<div></div>`}
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <button id="btn-open-rest-timer" class="timer-top-pill tnum" type="button" aria-label="Rest timer">
+              <span style="color:var(--mint-lime);display:inline-flex">${ICONS.timer}</span>
+              <span>${formatRestSeconds(restSettings.defaultRestSeconds)}</span>
+            </button>
+            <button id="btn-open-settings" class="icon-btn" style="width:34px;height:34px" type="button" aria-label="Settings">
+              ${ICONS.settings}
+            </button>
+          </div>
+        </div>
         <div class="date-bar">
           <div class="date-pill-wrap ${isPast ? "past" : ""}">
             ${ICONS.calendar}
@@ -900,7 +963,10 @@
                   <div class="last-session tnum">${escapeHtml(prevBadge || "First session")}</div>
                 </div>
               </div>
-              ${statusBadgeHtml}
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                <button class="icon-btn btn-ex-timer" data-ex="${escapeHtml(slot.exerciseName)}" style="width:36px;height:36px;background:var(--surface-muted);border:none;color:var(--pastel-sky)" type="button" aria-label="Start rest timer">${ICONS.timer}</button>
+                ${statusBadgeHtml}
+              </div>
             </div>
             <div class="log-input-row">
               <input class="field tnum input-weight" data-key="${escapeHtml(draftKey)}" data-idx="${idx}" type="text" inputmode="decimal" placeholder="Weight (kg)" value="${escapeHtml(draft.weight)}" />
@@ -918,6 +984,19 @@
     main.innerHTML = html;
 
     // Bind Today Listeners
+    document.getElementById("btn-open-rest-timer")?.addEventListener("click", () => {
+      unlockAudio();
+      openCustomRestTimerModal("");
+    });
+    document.getElementById("btn-open-settings")?.addEventListener("click", () => {
+      openRestSettingsModal();
+    });
+    main.querySelectorAll(".btn-ex-timer").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        unlockAudio();
+        openCustomRestTimerModal(btn.dataset.ex || "");
+      });
+    });
     document.getElementById("today-date-input")?.addEventListener("change", (e) => {
       if (e.target.value && e.target.value <= state.systemToday) {
         state.selectedDate = e.target.value;
@@ -986,8 +1065,13 @@
 
     main.querySelectorAll(".btn-log-set").forEach((btn) => {
       btn.addEventListener("click", () => {
+        unlockAudio();
         const d = state.draftInputs[btn.dataset.key];
-        logSet(dateIso, btn.dataset.ex, Number(d.weight), Number(d.reps));
+        const exName = btn.dataset.ex;
+        logSet(dateIso, exName, Number(d.weight), Number(d.reps));
+        if (restSettings.autoStartRestTimer) {
+          startRestTimer(restSettings.defaultRestSeconds, exName);
+        }
       });
     });
 
@@ -2520,6 +2604,379 @@
     render();
   }
 
+  // --- Rest Timer & Audio/Vibration Alert ---
+  const restTimer = {
+    visible: false,
+    running: false,
+    completed: false,
+    totalSeconds: 90,
+    remainingSeconds: 90,
+    exerciseName: "",
+    endAtMs: 0,
+    intervalId: null
+  };
+
+  let sharedAudioCtx = null;
+
+  function unlockAudio() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      const buf = sharedAudioCtx.createBuffer(1, 1, 22050);
+      const src = sharedAudioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(sharedAudioCtx.destination);
+      src.start(0);
+    } catch (_) {}
+  }
+
+  function playRestCompleteAlert() {
+    if (restSettings.timerVibrateEnabled && typeof navigator !== "undefined" && navigator.vibrate) {
+      try {
+        navigator.vibrate([350, 150, 350, 150, 500]);
+      } catch (_) {}
+    }
+
+    if (restSettings.timerSoundEnabled) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx.state === "suspended") {
+          sharedAudioCtx.resume().catch(() => {});
+        }
+        const now = sharedAudioCtx.currentTime;
+        const notes = [880, 1046.5, 1318.5, 880, 1046.5, 1318.5];
+        notes.forEach((freq, idx) => {
+          const osc = sharedAudioCtx.createOscillator();
+          const gain = sharedAudioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.22);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.22);
+          gain.gain.exponentialRampToValueAtTime(0.32, now + idx * 0.22 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.22 + 0.19);
+          osc.connect(gain);
+          gain.connect(sharedAudioCtx.destination);
+          osc.start(now + idx * 0.22);
+          osc.stop(now + idx * 0.22 + 0.2);
+        });
+      } catch (_) {}
+    }
+  }
+
+  function stopRestAlert() {
+    if (typeof navigator !== "undefined" && navigator.vibrate) {
+      try { navigator.vibrate(0); } catch (_) {}
+    }
+  }
+
+  function startRestTimer(seconds, exerciseLabel) {
+    const safeSec = clampRestSeconds(seconds);
+    stopRestAlert();
+    if (restTimer.intervalId) {
+      clearInterval(restTimer.intervalId);
+      restTimer.intervalId = null;
+    }
+    restTimer.exerciseName = (exerciseLabel || "").trim();
+    restTimer.totalSeconds = safeSec;
+    restTimer.remainingSeconds = safeSec;
+    restTimer.visible = true;
+    restTimer.completed = false;
+    restTimer.running = true;
+    restTimer.endAtMs = Date.now() + safeSec * 1000;
+    restTimer.intervalId = setInterval(tickRestTimer, 250);
+    renderRestTimerBar();
+  }
+
+  function tickRestTimer() {
+    if (!restTimer.running) return;
+    const remMs = restTimer.endAtMs - Date.now();
+    if (remMs <= 0) {
+      restTimer.remainingSeconds = 0;
+      restTimer.running = false;
+      restTimer.completed = true;
+      if (restTimer.intervalId) {
+        clearInterval(restTimer.intervalId);
+        restTimer.intervalId = null;
+      }
+      playRestCompleteAlert();
+      renderRestTimerBar();
+      return;
+    }
+    const nextSec = Math.max(1, Math.ceil(remMs / 1000));
+    if (nextSec !== restTimer.remainingSeconds) {
+      restTimer.remainingSeconds = nextSec;
+      renderRestTimerBar();
+    }
+  }
+
+  function togglePauseRestTimer() {
+    unlockAudio();
+    if (restTimer.completed) {
+      startRestTimer(restTimer.totalSeconds, restTimer.exerciseName);
+      return;
+    }
+    if (restTimer.running) {
+      if (restTimer.intervalId) {
+        clearInterval(restTimer.intervalId);
+        restTimer.intervalId = null;
+      }
+      restTimer.remainingSeconds = Math.max(1, Math.ceil((restTimer.endAtMs - Date.now()) / 1000));
+      restTimer.running = false;
+    } else {
+      stopRestAlert();
+      restTimer.endAtMs = Date.now() + Math.max(1, restTimer.remainingSeconds) * 1000;
+      restTimer.running = true;
+      restTimer.completed = false;
+      restTimer.intervalId = setInterval(tickRestTimer, 250);
+    }
+    renderRestTimerBar();
+  }
+
+  function adjustRestTimer(deltaSec) {
+    unlockAudio();
+    if (restTimer.completed && deltaSec > 0) {
+      startRestTimer(deltaSec, restTimer.exerciseName);
+      return;
+    }
+    const next = clampRestSeconds(restTimer.remainingSeconds + deltaSec);
+    restTimer.remainingSeconds = next;
+    if (next > restTimer.totalSeconds) restTimer.totalSeconds = next;
+    if (restTimer.running) {
+      restTimer.endAtMs = Date.now() + next * 1000;
+    }
+    renderRestTimerBar();
+  }
+
+  function dismissRestTimer() {
+    if (restTimer.intervalId) {
+      clearInterval(restTimer.intervalId);
+      restTimer.intervalId = null;
+    }
+    stopRestAlert();
+    restTimer.running = false;
+    restTimer.completed = false;
+    restTimer.visible = false;
+    renderRestTimerBar();
+  }
+
+  function renderRestTimerBar() {
+    const root = document.getElementById("rest-timer-root");
+    const appShell = document.getElementById("app");
+    if (!root) return;
+
+    if (!restTimer.visible || !userProfile.onboardingDone) {
+      root.innerHTML = "";
+      if (appShell) appShell.classList.remove("has-rest-timer");
+      return;
+    }
+
+    if (appShell) appShell.classList.add("has-rest-timer");
+    const pct = restTimer.completed
+      ? 100
+      : Math.max(0, Math.min(100, (restTimer.remainingSeconds / Math.max(1, restTimer.totalSeconds)) * 100));
+
+    root.innerHTML = `
+      <div class="rest-timer-bar ${restTimer.completed ? "completed" : ""}">
+        <div class="rest-timer-top">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+            <div class="icon-circle" style="width:36px;height:36px;background:${restTimer.completed ? "var(--mint-lime)" : "var(--surface-muted)"};color:${restTimer.completed ? "var(--dark-on-pastel)" : "var(--pastel-sky)"}">
+              ${ICONS.timer}
+            </div>
+            <div style="min-width:0;flex:1">
+              <div style="font-size:13px;font-weight:700;color:${restTimer.completed ? "var(--mint-lime)" : "var(--text-primary)"}">
+                ${restTimer.completed ? "Rest Complete!" : "Rest Timer"}
+              </div>
+              <div style="font-size:11px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                ${escapeHtml(restTimer.exerciseName || "Between Sets")}
+              </div>
+            </div>
+          </div>
+          <button id="rt-bar-custom-time" class="rest-timer-time-pill tnum" type="button">${formatRestSeconds(restTimer.remainingSeconds)}</button>
+          <button id="rt-bar-dismiss" class="icon-btn" style="width:32px;height:32px;border:none;background:transparent" type="button" aria-label="Dismiss timer">${ICONS.close}</button>
+        </div>
+        <div class="rest-timer-progress-track">
+          <div class="rest-timer-progress-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="rest-timer-actions">
+          <button id="rt-bar-minus" class="rest-timer-chip tnum" type="button">-15s</button>
+          <button id="rt-bar-plus" class="rest-timer-chip tnum" type="button">+15s</button>
+          <button id="rt-bar-custom" class="rest-timer-chip" type="button">Custom</button>
+          <button id="rt-bar-toggle" class="rest-timer-primary-btn" type="button">
+            ${restTimer.completed ? `${ICONS.refresh} <span>Again</span>` : (restTimer.running ? `${ICONS.pause} <span>Pause</span>` : `${ICONS.play} <span>Resume</span>`)}
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("rt-bar-dismiss")?.addEventListener("click", dismissRestTimer);
+    document.getElementById("rt-bar-minus")?.addEventListener("click", () => adjustRestTimer(-15));
+    document.getElementById("rt-bar-plus")?.addEventListener("click", () => adjustRestTimer(15));
+    document.getElementById("rt-bar-toggle")?.addEventListener("click", togglePauseRestTimer);
+    document.getElementById("rt-bar-custom")?.addEventListener("click", () => openCustomRestTimerModal(restTimer.exerciseName));
+    document.getElementById("rt-bar-custom-time")?.addEventListener("click", () => openCustomRestTimerModal(restTimer.exerciseName));
+  }
+
+  function openCustomRestTimerModal(exerciseLabel) {
+    const initialSec = (restTimer.visible && restTimer.remainingSeconds > 0)
+      ? restTimer.remainingSeconds
+      : restSettings.defaultRestSeconds;
+    const root = document.getElementById("modal-root");
+    let chosenSec = initialSec;
+
+    root.innerHTML = `
+      <div class="modal-backdrop center" id="modal-bg">
+        <div class="modal-dialog">
+          <div>
+            <strong style="font-size:16px">Rest Timer</strong>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+              ${escapeHtml(exerciseLabel || "Set custom rest time between sets")}
+            </div>
+          </div>
+          <div class="preset-grid" id="rt-preset-grid">
+            ${REST_TIMER_PRESETS.map((p) => `
+              <button class="preset-chip tnum ${p === chosenSec ? "selected" : ""}" data-sec="${p}" type="button">
+                ${p === restSettings.defaultRestSeconds ? `${p}s (Default)` : `${p}s`}
+              </button>
+            `).join("")}
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Custom Rest Time (seconds)</div>
+            <input id="rt-custom-sec" class="field tnum" type="text" inputmode="numeric" value="${chosenSec}" placeholder="e.g. 90" />
+          </div>
+          <label class="setting-row" style="justify-content:flex-start;gap:8px;font-size:12px">
+            <input id="rt-save-default" type="checkbox" />
+            <span>Also save as default timer</span>
+          </label>
+          <div class="action-row" style="justify-content:flex-end;margin-top:4px">
+            <button id="modal-cancel" class="btn-outline" type="button">Cancel</button>
+            <button id="modal-start-timer" class="btn-primary-contrast" style="background:var(--mint-lime);color:var(--dark-on-pastel)" type="button">Start Timer</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const secInput = document.getElementById("rt-custom-sec");
+    const presetGrid = document.getElementById("rt-preset-grid");
+    const syncPresets = (val) => {
+      const n = parseInt(val, 10);
+      presetGrid.querySelectorAll(".preset-chip").forEach((c) => {
+        c.classList.toggle("selected", Number(c.dataset.sec) === n);
+      });
+    };
+
+    presetGrid.querySelectorAll(".preset-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        secInput.value = chip.dataset.sec;
+        syncPresets(secInput.value);
+      });
+    });
+
+    secInput.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
+      syncPresets(e.target.value);
+    });
+
+    document.getElementById("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") closeModal(); });
+    document.getElementById("modal-cancel").addEventListener("click", closeModal);
+    document.getElementById("modal-start-timer").addEventListener("click", () => {
+      const n = parseInt(secInput.value, 10);
+      if (isNaN(n) || n < 5) return;
+      unlockAudio();
+      const safe = clampRestSeconds(n);
+      if (document.getElementById("rt-save-default").checked) {
+        restSettings.defaultRestSeconds = safe;
+        saveRestSettings(restSettings);
+      }
+      closeModal();
+      startRestTimer(safe, exerciseLabel);
+      render();
+    });
+  }
+
+  function openRestSettingsModal() {
+    const root = document.getElementById("modal-root");
+    root.innerHTML = `
+      <div class="modal-backdrop center" id="modal-bg">
+        <div class="modal-dialog">
+          <strong style="font-size:16px">Settings</strong>
+          <div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Your Name</div>
+            <input id="set-user-name" class="field" type="text" value="${escapeHtml(userProfile.userName || "")}" placeholder="Your name" />
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:600;color:var(--pastel-sky);margin-bottom:6px">Default Rest Timer (between sets)</div>
+            <div class="preset-grid" id="set-preset-grid" style="margin-bottom:8px">
+              ${REST_TIMER_PRESETS.map((p) => `
+                <button class="preset-chip tnum ${p === restSettings.defaultRestSeconds ? "selected" : ""}" data-sec="${p}" type="button">${p}s</button>
+              `).join("")}
+            </div>
+            <input id="set-default-sec" class="field tnum" type="text" inputmode="numeric" value="${restSettings.defaultRestSeconds}" placeholder="Default seconds (min 5)" />
+          </div>
+          <label class="setting-row">
+            <span>Auto-start timer after + Log</span>
+            <input id="set-auto-start" class="switch-input" type="checkbox" ${restSettings.autoStartRestTimer ? "checked" : ""} />
+          </label>
+          <label class="setting-row">
+            <span>Ringtone / Sound on complete</span>
+            <input id="set-sound" class="switch-input" type="checkbox" ${restSettings.timerSoundEnabled ? "checked" : ""} />
+          </label>
+          <label class="setting-row">
+            <span>Vibrate on complete</span>
+            <input id="set-vibrate" class="switch-input" type="checkbox" ${restSettings.timerVibrateEnabled ? "checked" : ""} />
+          </label>
+          <div class="action-row" style="justify-content:flex-end;margin-top:4px">
+            <button id="modal-cancel" class="btn-outline" type="button">Cancel</button>
+            <button id="modal-save-settings" class="btn-primary-contrast" type="button">Save</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const secInput = document.getElementById("set-default-sec");
+    const presetGrid = document.getElementById("set-preset-grid");
+    const syncPresets = (val) => {
+      const n = parseInt(val, 10);
+      presetGrid.querySelectorAll(".preset-chip").forEach((c) => {
+        c.classList.toggle("selected", Number(c.dataset.sec) === n);
+      });
+    };
+    presetGrid.querySelectorAll(".preset-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        secInput.value = chip.dataset.sec;
+        syncPresets(secInput.value);
+      });
+    });
+    secInput.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
+      syncPresets(e.target.value);
+    });
+
+    document.getElementById("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") closeModal(); });
+    document.getElementById("modal-cancel").addEventListener("click", closeModal);
+    document.getElementById("modal-save-settings").addEventListener("click", () => {
+      const name = document.getElementById("set-user-name").value.trim();
+      const sec = parseInt(secInput.value, 10);
+      if (!name || isNaN(sec) || sec < 5) return;
+      unlockAudio();
+      userProfile.userName = name;
+      saveUserProfile(userProfile);
+      restSettings = {
+        defaultRestSeconds: clampRestSeconds(sec),
+        autoStartRestTimer: document.getElementById("set-auto-start").checked,
+        timerSoundEnabled: document.getElementById("set-sound").checked,
+        timerVibrateEnabled: document.getElementById("set-vibrate").checked
+      };
+      saveRestSettings(restSettings);
+      closeModal();
+      render();
+    });
+  }
+
   // --- Boot & Midnight Refresh ---
   function refreshSystemDate() {
     const latest = todayIso();
@@ -2541,9 +2998,15 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refreshSystemDate();
+    if (document.visibilityState === "visible") {
+      refreshSystemDate();
+      tickRestTimer();
+    }
   });
-  window.addEventListener("focus", refreshSystemDate);
+  window.addEventListener("focus", () => {
+    refreshSystemDate();
+    tickRestTimer();
+  });
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -2562,6 +3025,18 @@
     idbGet(BACKUP_META_KEY).then((storedMeta) => {
       if (storedMeta && storedMeta.lastBackupDate) {
         backupMeta = storedMeta;
+        render();
+      }
+    });
+    idbGet(USER_SETTINGS_KEY).then((storedSettings) => {
+      if (storedSettings && storedSettings.defaultRestSeconds) {
+        restSettings = {
+          defaultRestSeconds: clampRestSeconds(storedSettings.defaultRestSeconds),
+          autoStartRestTimer: storedSettings.autoStartRestTimer !== false,
+          timerSoundEnabled: storedSettings.timerSoundEnabled !== false,
+          timerVibrateEnabled: storedSettings.timerVibrateEnabled !== false
+        };
+        try { localStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(restSettings)); } catch (_) {}
         render();
       }
     });

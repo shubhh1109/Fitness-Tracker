@@ -73,6 +73,10 @@ html, body {
   flex-shrink: 0;
 }
 
+.app-shell.has-rest-timer .main-content {
+  padding-bottom: 215px;
+}
+
 /* Floating Pill Bottom Navigation */
 .bottom-nav {
   position: fixed;
@@ -858,4 +862,141 @@ html, body {
   margin-top: 4px;
   font-size: 10px;
   color: var(--text-secondary);
+}
+
+/* Rest Timer & Settings */
+.top-greeting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.timer-top-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+
+.rest-timer-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  width: calc(100% - 28px);
+  max-width: 508px;
+  background-color: var(--surface);
+  border: 1.5px solid var(--vibrant-violet);
+  border-radius: 22px;
+  padding: 12px 14px;
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rest-timer-bar.completed {
+  border-color: var(--mint-lime);
+}
+
+.rest-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rest-timer-time-pill {
+  background-color: var(--surface-muted);
+  border: none;
+  border-radius: 14px;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 700;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.rest-timer-bar.completed .rest-timer-time-pill {
+  color: var(--mint-lime);
+}
+
+.rest-timer-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--surface-muted);
+  overflow: hidden;
+}
+
+.rest-timer-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--vibrant-violet);
+  transition: width 0.2s linear;
+}
+
+.rest-timer-bar.completed .rest-timer-progress-fill {
+  background-color: var(--mint-lime);
+}
+
+.rest-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rest-timer-chip {
+  flex: 1;
+  background-color: var(--surface-muted);
+  border: none;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.rest-timer-primary-btn {
+  background-color: var(--warm-coral);
+  color: var(--dark-on-pastel);
+  border: none;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.rest-timer-bar.completed .rest-timer-primary-btn {
+  background-color: var(--mint-lime);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  padding: 4px 0;
+  cursor: pointer;
 }
