@@ -539,7 +539,10 @@
     moon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
     check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`,
     edit: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
-    trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`
+    trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+    share: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>`,
+    dumbbell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>`,
+    checkSimple: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`
   };
 
   // --- Render Screens ---
@@ -618,12 +621,22 @@
             <button id="btn-next-day" class="icon-btn" type="button" aria-label="Next day" ${isPast ? "" : "disabled"}>${ICONS.chevRight}</button>
           </div>
         </div>
-        <h1 class="page-title">${escapeHtml(title)}</h1>
+        <div class="card-title-row" style="margin-top:14px">
+          <div>
+            <div class="page-eyebrow">${isPast ? "Past Session" : "Today's Workout"}</div>
+            <h1 class="page-title">${escapeHtml(title)}</h1>
+          </div>
+          ${(totalSets > 0 || isMarkedRest) ? `
+            <button class="btn-primary-contrast btn-share-daily" style="display:inline-flex;align-items:center;gap:6px;padding:10px 14px;font-size:12px" type="button">
+              ${ICONS.share} <span>Share</span>
+            </button>
+          ` : ""}
+        </div>
         <div class="action-row">
           <button id="btn-swap-day" class="chip-btn grow ${isOverridden ? "active" : ""}" type="button">
             ${ICONS.swap} <span>Train Another Day</span> ${ICONS.chevDown}
           </button>
-          ${!isMarkedRest ? `<button id="btn-mark-rest" class="chip-btn" type="button">${ICONS.moon} <span>Mark Rest Day</span></button>` : ""}
+          ${!isMarkedRest ? `<button id="btn-mark-rest" class="chip-btn" type="button">${ICONS.moon} <span>Rest Day</span></button>` : ""}
         </div>
       </div>
     `;
@@ -664,13 +677,15 @@
     }
 
     if (!isRestDay && slots.length > 0) {
+      const remainingSets = Math.max(0, targetSets - totalSets);
+      const compactVol = totalVolume >= 1000 ? `${(totalVolume / 1000).toFixed(1)}k` : formatWeight(totalVolume);
       html += `
-        <div class="card">
-          <div class="card-title-row">
-            <span class="tnum" style="font-size:12px;font-weight:600;color:${isComplete ? "var(--emerald-pr)" : "var(--text-primary)"}">
-              ${targetSets > 0 ? `${totalSets} / ${targetSets} target sets` : `${totalSets} sets logged`}
-            </span>
-            <span class="tnum" style="font-size:12px;color:var(--text-secondary)">Vol: ${formatVolume(totalVolume)}</span>
+        <div>
+          <div class="kpi-quad tnum">
+            <div class="pastel-tile sky"><div class="pastel-tile-val">${slots.length}</div><div class="pastel-tile-lbl">Exercises</div></div>
+            <div class="pastel-tile violet"><div class="pastel-tile-val">${totalSets}</div><div class="pastel-tile-lbl">Sets Done</div></div>
+            <div class="pastel-tile coral"><div class="pastel-tile-val">${remainingSets}</div><div class="pastel-tile-lbl">Remaining</div></div>
+            <div class="pastel-tile mint"><div class="pastel-tile-val">${compactVol}kg</div><div class="pastel-tile-lbl">Volume</div></div>
           </div>
           <div class="progress-track">
             <div class="progress-fill ${isComplete ? "complete" : ""}" style="width:${pct}%"></div>
@@ -685,7 +700,10 @@
           <div class="card">
             <div class="card-title-row">
               <strong style="font-size:16px">Rest Day Logged</strong>
-              <span class="badge badge-amber">REST OVERRIDE</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="badge badge-amber">REST OVERRIDE</span>
+                <button class="icon-btn btn-share-daily" style="color:var(--accent-blue)" type="button" aria-label="Share rest update">${ICONS.share}</button>
+              </div>
             </div>
             <div style="margin-top:8px;font-weight:500">Reason: ${escapeHtml(override.restReason || "Rest day")}</div>
             <div style="margin-top:4px;font-size:12px;color:var(--text-secondary)">
@@ -761,24 +779,28 @@
           `;
         }
 
+        const statusBadgeHtml = targetDone
+          ? `<div class="status-circle done">${ICONS.checkSimple}</div>`
+          : `<div class="status-circle tnum ${exLogs.length > 0 ? "in-progress" : ""}">${slot.targetSets !== null ? `${exLogs.length}/${slot.targetSets}` : `${exLogs.length}`}</div>`;
+
         html += `
           <div class="card ${targetDone ? "complete-border" : ""}">
             <div class="card-title-row">
-              <div class="exercise-name">
-                ${targetDone ? `<span style="color:var(--emerald-pr);display:inline-flex">${ICONS.check}</span>` : ""}
-                <span>${escapeHtml(slot.exerciseName)}</span>
+              <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0">
+                <div class="icon-circle" style="color:${targetDone ? "var(--mint-lime)" : "var(--pastel-sky)"}">${ICONS.dumbbell}</div>
+                <div style="min-width:0;flex:1">
+                  <div class="exercise-name">
+                    <span>${escapeHtml(slot.exerciseName)}</span>
+                    ${hasPr ? `<span class="badge badge-pr">PR</span>` : ""}
+                    ${slot.isOffSchedule ? `<span class="badge badge-extra">EXTRA</span>` : ""}
+                  </div>
+                  <div class="last-session tnum">${escapeHtml(prevBadge || "First session")}</div>
+                </div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px">
-                ${hasPr ? `<span class="badge badge-pr">PR</span>` : ""}
-                ${slot.isOffSchedule
-                  ? `<span class="badge badge-extra">EXTRA</span>`
-                  : `<span class="sets-counter tnum ${targetDone ? "complete" : ""}">${exLogs.length}/${slot.targetSets} sets</span>`
-                }
-              </div>
+              ${statusBadgeHtml}
             </div>
-            <div class="last-session tnum">${escapeHtml(prevBadge || "No previous session recorded")}</div>
             <div class="log-input-row">
-              <input class="field tnum input-weight" data-key="${escapeHtml(draftKey)}" data-idx="${idx}" type="text" inputmode="decimal" placeholder="kg" value="${escapeHtml(draft.weight)}" />
+              <input class="field tnum input-weight" data-key="${escapeHtml(draftKey)}" data-idx="${idx}" type="text" inputmode="decimal" placeholder="Weight (kg)" value="${escapeHtml(draft.weight)}" />
               <input class="field tnum input-reps" data-key="${escapeHtml(draftKey)}" data-idx="${idx}" type="text" inputmode="numeric" placeholder="Reps" value="${escapeHtml(draft.reps)}" />
               <button class="btn-primary-contrast btn-log-set" data-idx="${idx}" data-ex="${escapeHtml(slot.exerciseName)}" data-key="${escapeHtml(draftKey)}" type="button" ${canLog ? "" : "disabled"}>+ Log</button>
             </div>
@@ -829,6 +851,9 @@
     document.getElementById("btn-mark-rest")?.addEventListener("click", () => openRestReasonModal(dateIso, override?.restReason || ""));
     document.getElementById("btn-edit-rest-reason")?.addEventListener("click", () => openRestReasonModal(dateIso, override?.restReason || ""));
     document.getElementById("btn-undo-rest")?.addEventListener("click", () => clearRestMark(dateIso));
+    main.querySelectorAll(".btn-share-daily").forEach((btn) => {
+      btn.addEventListener("click", () => shareDailyReportImage(dateIso));
+    });
     document.getElementById("btn-rest-add-ex")?.addEventListener("click", () => openExercisePickerModal(dateIso, slots.map((s) => s.exerciseName)));
     document.getElementById("btn-add-any-ex")?.addEventListener("click", () => openExercisePickerModal(dateIso, slots.map((s) => s.exerciseName)));
 
@@ -869,6 +894,10 @@
 
     main.querySelectorAll(".btn-del-set").forEach((btn) => {
       btn.addEventListener("click", () => deleteSetAndRenumber(btn.dataset.id));
+    });
+    document.getElementById("btn-share-history-day")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      shareDailyReportImage(btn.dataset.iso);
     });
   }
 
@@ -1205,9 +1234,16 @@
     if (activeSummary) {
       html += `
         <div class="card">
-          <strong class="tnum" style="font-size:16px">${formatHistoryDate(activeSummary.dateString)}</strong>
-          <div class="tnum" style="font-size:12px;color:var(--text-secondary);margin-top:2px">
-            ${activeSummary.totalSets} sets \u00B7 ${activeSummary.totalReps} reps \u00B7 ${formatVolume(activeSummary.totalVolume)}
+          <div class="card-title-row">
+            <div>
+              <strong class="tnum" style="font-size:16px">${formatHistoryDate(activeSummary.dateString)}</strong>
+              <div class="tnum" style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+                ${activeSummary.totalSets} sets \u00B7 ${activeSummary.totalReps} reps \u00B7 ${formatVolume(activeSummary.totalVolume)}
+              </div>
+            </div>
+            <button id="btn-share-history-day" data-iso="${activeSummary.dateString}" class="btn-primary-contrast" style="display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:11px" type="button">
+              ${ICONS.share} <span>Share Day</span>
+            </button>
           </div>
           <div class="summary-table-row summary-table-header tnum" style="margin-top:12px">
             <span>EXERCISE</span><span class="text-right">SETS</span><span class="text-right">REPS</span><span class="text-right">VOLUME</span>
@@ -1286,6 +1322,10 @@
     main.querySelectorAll(".btn-del-set").forEach((btn) => {
       btn.addEventListener("click", () => deleteSetAndRenumber(btn.dataset.id));
     });
+    document.getElementById("btn-share-history-day")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      shareDailyReportImage(btn.dataset.iso);
+    });
   }
 
   function renderHistoryWeeklyHtml() {
@@ -1320,20 +1360,38 @@
       </div>
 
       <div class="card">
-        <strong style="font-size:16px">Weekly Summary</strong>
-        <div class="kpi-grid">
-          <div class="stat-pill">
-            <div class="stat-pill-label">GYM DAYS</div>
-            <div class="stat-pill-val tnum" style="color:${allDone ? "var(--emerald-pr)" : "var(--accent-blue)"}">${report.daysAttended}/${report.scheduledTrainingDays}</div>
-          </div>
-          <div class="stat-pill">
-            <div class="stat-pill-label">SKIPPED / REST</div>
-            <div class="stat-pill-val tnum" style="color:${skippedTotal > 0 ? "var(--amber-muted)" : "var(--text-primary)"}">${skippedTotal}</div>
-          </div>
-          <div class="stat-pill">
-            <div class="stat-pill-label">VOLUME</div>
-            <div class="stat-pill-val tnum">${formatVolume(report.totalVolume)}</div>
-          </div>
+        <div class="card-title-row">
+          <strong style="font-size:16px">Weekly Summary</strong>
+          <button id="btn-share-weekly" class="btn-primary-contrast" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;font-size:12px" type="button">
+            ${ICONS.share} <span>Share Report</span>
+          </button>
+        </div>
+        <div class="kpi-quad tnum" style="margin-top:12px">
+          <div class="pastel-tile mint"><div class="pastel-tile-val">${report.daysAttended}/${report.scheduledTrainingDays}</div><div class="pastel-tile-lbl">Gym Days</div></div>
+          <div class="pastel-tile sky"><div class="pastel-tile-val">${report.totalSets}</div><div class="pastel-tile-lbl">Sets</div></div>
+          <div class="pastel-tile coral"><div class="pastel-tile-val">${skippedTotal}</div><div class="pastel-tile-lbl">Skipped</div></div>
+          <div class="pastel-tile violet"><div class="pastel-tile-val">${report.totalVolume >= 1000 ? `${(report.totalVolume / 1000).toFixed(1)}k` : formatWeight(report.totalVolume)}kg</div><div class="pastel-tile-lbl">Volume</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <strong style="font-size:16px">Weekly Volume Graph</strong>
+          <span class="tnum" style="font-size:11px;color:var(--text-secondary)">${report.totalSets} sets</span>
+        </div>
+        <canvas id="weekly-chart-canvas" style="width:100%;height:130px;display:block;margin-top:12px"></canvas>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);margin-top:6px;text-align:center">
+          ${report.days.map((d) => {
+            const compact = d.status === "TRAINED"
+              ? (d.totalVolume >= 1000 ? `${(d.totalVolume / 1000).toFixed(1)}k` : formatWeight(d.totalVolume))
+              : "";
+            return `
+              <div class="tnum">
+                <div style="font-size:11px;color:var(--text-secondary)">${DAY_SHORT[d.dow]}</div>
+                ${compact ? `<div style="font-size:10px;color:var(--text-primary)">${compact}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
         </div>
       </div>
 
@@ -1421,6 +1479,512 @@
         render();
       });
     });
+
+    const report = buildWeeklyReport(state.historyWeekStart);
+    drawWeeklyBarChart(document.getElementById("weekly-chart-canvas"), report);
+    document.getElementById("btn-share-weekly")?.addEventListener("click", () => {
+      shareWeeklyReportImage(report);
+    });
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function drawWeeklyBarChart(canvas, report) {
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(220, Math.floor(rect.width * dpr));
+    canvas.height = Math.floor(rect.height * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    const peak = Math.max(0, ...report.days.map((d) => d.totalVolume));
+
+    ctx.strokeStyle = "#302A3D";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 3; i++) {
+      const y = (h * i) / 3;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    const colW = w / 7;
+    const barW = colW * 0.44;
+    report.days.forEach((d, i) => {
+      const x = colW * i + (colW - barW) / 2;
+      if (d.status === "TRAINED") {
+        const ratio = peak > 0 ? d.totalVolume / peak : 0.2;
+        const bh = Math.max(8, h * ratio);
+        ctx.fillStyle = peak > 0 && d.totalVolume >= peak ? "#D0F6B4" : "#B8CCFF";
+        drawRoundRect(ctx, x, h - bh, barW, bh, 6);
+        ctx.fill();
+      } else if (d.status === "REST_WITH_REASON") {
+        ctx.fillStyle = "#FF7B6E";
+        drawRoundRect(ctx, x, h - 6, barW, 6, 3);
+        ctx.fill();
+      } else if (d.status === "MISSED") {
+        ctx.fillStyle = "#FF6B6B";
+        drawRoundRect(ctx, x, h - 6, barW, 6, 3);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#302A3D";
+        drawRoundRect(ctx, x, h - 3, barW, 3, 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  function shareWeeklyReportImage(report) {
+    const width = 1080;
+    const margin = 48;
+    const cardW = width - margin * 2;
+    const headerH = 145;
+    const kpiH = 128;
+    const chartH = 360;
+    const rowH = 112;
+    const breakdownHeaderH = 76;
+    const breakdownH = breakdownHeaderH + report.days.length * rowH + 20;
+    const footerH = 64;
+    const gap = 24;
+    const totalH = margin + headerH + gap + kpiH + gap + chartH + gap + breakdownH + footerH + margin;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#131018";
+    ctx.fillRect(0, 0, width, totalH);
+
+    let y = margin;
+
+    // 1. Header
+    ctx.fillStyle = "#B8CCFF";
+    ctx.font = "bold 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("FITNESS TRACKER \u00B7 WEEKLY REPORT", margin, y + 32);
+
+    ctx.fillStyle = "#F8F7FA";
+    ctx.font = "bold 44px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(formatWeekRange(report.weekStartIso), margin, y + 92);
+
+    ctx.fillStyle = "#A099B0";
+    ctx.font = "22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${report.totalSets} total sets logged`, margin, y + 130);
+    y += headerH + gap;
+
+    // 2. KPI Cards
+    const kpiGap = 16;
+    const kpiW = (cardW - kpiGap * 2) / 3;
+    const skipped = report.restWithReasonCount + report.missedCount;
+    const allDone = report.scheduledTrainingDays > 0 && report.daysAttended >= report.scheduledTrainingDays;
+    const kpis = [
+      ["GYM DAYS", `${report.daysAttended}/${report.scheduledTrainingDays}`, allDone ? "#D0F6B4" : "#B8CCFF"],
+      ["SKIPPED / REST", `${skipped}`, skipped > 0 ? "#FF7B6E" : "#F8F7FA"],
+      ["TOTAL VOLUME", formatVolume(report.totalVolume), "#F8F7FA"]
+    ];
+    kpis.forEach(([label, val, color], idx) => {
+      const left = margin + idx * (kpiW + kpiGap);
+      ctx.fillStyle = "#1E1A26";
+      drawRoundRect(ctx, left, y, kpiW, kpiH, 22);
+      ctx.fill();
+      ctx.strokeStyle = "#302A3D";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#A099B0";
+      ctx.font = "bold 19px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(label, left + 22, y + 42);
+
+      ctx.fillStyle = color;
+      ctx.font = "bold 32px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(val, left + 22, y + 94);
+    });
+    y += kpiH + gap;
+
+    // 3. Bar Chart Card
+    ctx.fillStyle = "#1E1A26";
+    drawRoundRect(ctx, margin, y, cardW, chartH, 24);
+    ctx.fill();
+    ctx.strokeStyle = "#302A3D";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#F8F7FA";
+    ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Daily Training Volume (kg)", margin + 26, y + 48);
+
+    const peak = Math.max(0, ...report.days.map((d) => d.totalVolume));
+    const chartTop = y + 86;
+    const chartBottom = y + chartH - 64;
+    const chartAreaH = chartBottom - chartTop;
+    const plotLeft = margin + 32;
+    const plotRight = margin + cardW - 32;
+    const plotW = plotRight - plotLeft;
+
+    ctx.strokeStyle = "#302A3D";
+    ctx.lineWidth = 1.5;
+    for (let s = 0; s <= 3; s++) {
+      const gy = chartTop + (chartAreaH * s) / 3;
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, gy);
+      ctx.lineTo(plotRight, gy);
+      ctx.stroke();
+    }
+
+    const colW = plotW / 7;
+    const barW = colW * 0.46;
+    report.days.forEach((d, i) => {
+      const cx = plotLeft + colW * (i + 0.5);
+      const bl = cx - barW / 2;
+      if (d.status === "TRAINED") {
+        const ratio = peak > 0 ? d.totalVolume / peak : 0.15;
+        const bh = Math.max(18, chartAreaH * ratio);
+        ctx.fillStyle = peak > 0 && d.totalVolume >= peak ? "#D0F6B4" : "#B8CCFF";
+        drawRoundRect(ctx, bl, chartBottom - bh, barW, bh, 8);
+        ctx.fill();
+
+        const lbl = d.totalVolume >= 1000 ? `${(d.totalVolume / 1000).toFixed(1)}k` : formatWeight(d.totalVolume);
+        ctx.fillStyle = "#A099B0";
+        ctx.font = "18px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(lbl, cx, chartBottom - bh - 10);
+      } else if (d.status === "REST_WITH_REASON") {
+        ctx.fillStyle = "#FF7B6E";
+        drawRoundRect(ctx, bl, chartBottom - 12, barW, 12, 4);
+        ctx.fill();
+      } else if (d.status === "MISSED") {
+        ctx.fillStyle = "#FF6B6B";
+        drawRoundRect(ctx, bl, chartBottom - 12, barW, 12, 4);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#302A3D";
+        drawRoundRect(ctx, bl, chartBottom - 6, barW, 6, 3);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#A099B0";
+      ctx.font = "21px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(DAY_SHORT[d.dow], cx, chartBottom + 34);
+    });
+    ctx.textAlign = "left";
+    y += chartH + gap;
+
+    // 4. Day-by-Day Details Card
+    ctx.fillStyle = "#1E1A26";
+    drawRoundRect(ctx, margin, y, cardW, breakdownH, 24);
+    ctx.fill();
+    ctx.strokeStyle = "#302A3D";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#F3F4F6";
+    ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Day-by-Day Details", margin + 26, y + 48);
+
+    let ry = y + breakdownHeaderH;
+    report.days.forEach((d, idx) => {
+      if (idx > 0) {
+        ctx.strokeStyle = "#262B35";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(margin + 24, ry - 12);
+        ctx.lineTo(margin + cardW - 24, ry - 12);
+        ctx.stroke();
+      }
+
+      const left = margin + 26;
+      const right = margin + cardW - 26;
+      ctx.fillStyle = "#F3F4F6";
+      ctx.font = "bold 25px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(`${DAY_SHORT[d.dow]}, ${formatShortDate(d.dateString)}`, left, ry + 28);
+
+      const badgeMap = {
+        TRAINED: ["TRAINED", "#10B981", "rgba(16,185,129,0.15)"],
+        REST_WITH_REASON: ["REST LOGGED", "#D97706", "rgba(217,119,6,0.15)"],
+        SCHEDULED_REST: ["REST", "#9CA3AF", "rgba(156,163,175,0.15)"],
+        MISSED: ["MISSED", "#EF4444", "rgba(239,68,68,0.15)"],
+        PENDING_TODAY: ["TODAY", "#3B82F6", "rgba(59,130,246,0.15)"],
+        UPCOMING: ["UPCOMING", "#9CA3AF", "rgba(156,163,175,0.15)"]
+      };
+      const [bText, bFg, bBg] = badgeMap[d.status];
+      ctx.font = "bold 19px -apple-system, BlinkMacSystemFont, sans-serif";
+      const tw = ctx.measureText(bText).width;
+      ctx.fillStyle = bBg;
+      drawRoundRect(ctx, right - tw - 24, ry + 4, tw + 24, 32, 8);
+      ctx.fill();
+      ctx.fillStyle = bFg;
+      ctx.fillText(bText, right - tw - 12, ry + 27);
+
+      let detail = "";
+      if (d.status === "TRAINED") {
+        detail = `${d.detailNote} \u00B7 ${d.exercisesCount} ex \u00B7 ${d.totalSets} sets \u00B7 ${formatVolume(d.totalVolume)}`;
+      } else if (d.status === "REST_WITH_REASON") {
+        detail = `${d.scheduledTitle} \u2014 Reason: ${d.restReason}`;
+      } else if (d.status === "SCHEDULED_REST") {
+        detail = "Scheduled Rest & Recovery";
+      } else if (d.status === "MISSED") {
+        detail = `${d.scheduledTitle} \u00B7 Missed (no log)`;
+      } else if (d.status === "PENDING_TODAY") {
+        detail = `${d.scheduledTitle} \u00B7 Pending today`;
+      } else {
+        detail = `${d.scheduledTitle} \u00B7 Upcoming`;
+      }
+      if (detail.length > 66) detail = detail.slice(0, 63) + "...";
+
+      ctx.fillStyle = (d.status === "TRAINED" || d.status === "REST_WITH_REASON") ? "#F3F4F6" : "#9CA3AF";
+      ctx.font = "22px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(detail, left, ry + 68);
+      ry += rowH;
+    });
+    y += breakdownH;
+
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "20px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Generated offline by Fitness Tracker", margin, y + 42);
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const filename = `weekly-report-${report.weekStartIso}.png`;
+      const file = new File([blob], filename, { type: "image/png" });
+      const text = `Fitness Tracker \u2014 Weekly Report (${formatWeekRange(report.weekStartIso)})\nGym Days: ${report.daysAttended}/${report.scheduledTrainingDays} | Sets: ${report.totalSets} | Volume: ${formatVolume(report.totalVolume)}`;
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "Fitness Tracker Weekly Report", text });
+          return;
+        } catch (_) {
+          // User cancelled or fallback to download
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }, "image/png");
+  }
+
+  function shareDailyReportImage(dateIso) {
+    const naturalDay = dayOfWeekFromIso(dateIso);
+    const override = db.dateOverrides[dateIso];
+    const activeDay = (override && override.swappedFromDay) || naturalDay;
+    const isOverridden = Boolean(override && override.swappedFromDay && override.swappedFromDay !== naturalDay);
+    const dateLogs = db.workoutLogs.filter((l) => l.dateString === dateIso);
+    const isMarkedRest = Boolean(override && override.isMarkedRest && dateLogs.length === 0);
+    const activeSched = db.schedules[activeDay];
+    const workoutTitle = isMarkedRest ? "Rest Day" : (activeSched ? activeSched.workoutTitle : "Workout");
+    const subtitleNote = isOverridden ? `Trained ${DAY_SHORT[activeDay]} split` : null;
+
+    const summary = buildDateSummaries().find((s) => s.dateString === dateIso);
+    const exercises = summary ? summary.exercises : [];
+    const totalSets = summary ? summary.totalSets : 0;
+    const totalVolume = summary ? summary.totalVolume : 0;
+
+    const width = 1080;
+    const margin = 48;
+    const cardW = width - margin * 2;
+    const gap = 24;
+    const headerH = subtitleNote ? 168 : 140;
+    const kpiH = 128;
+    const chartH = exercises.length > 0 ? (84 + exercises.length * 58 + 24) : 0;
+    const detailH = exercises.length > 0 ? (76 + exercises.length * 116 + 20) : 190;
+    const footerH = 64;
+    const totalH = margin + headerH + gap + kpiH + gap + (chartH > 0 ? chartH + gap : 0) + detailH + footerH + margin;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#0D0F12";
+    ctx.fillRect(0, 0, width, totalH);
+
+    let y = margin;
+    ctx.fillStyle = "#3B82F6";
+    ctx.font = "bold 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("FITNESS TRACKER \u00B7 DAILY REPORT", margin, y + 32);
+
+    ctx.fillStyle = "#F3F4F6";
+    ctx.font = "bold 42px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(workoutTitle, margin, y + 88);
+
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "21px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(formatHeaderDate(dateIso), margin, y + 126);
+
+    if (subtitleNote) {
+      ctx.fillStyle = "#3B82F6";
+      ctx.fillText(subtitleNote, margin, y + 158);
+    }
+    y += headerH + gap;
+
+    const kpiGap = 16;
+    const kpiW = (cardW - kpiGap * 2) / 3;
+    const kpis = isMarkedRest
+      ? [["STATUS", "REST DAY", "#D97706"], ["TOTAL SETS", "0", "#F3F4F6"], ["VOLUME", "0 kg", "#F3F4F6"]]
+      : [["EXERCISES", `${exercises.length}`, "#3B82F6"], ["TOTAL SETS", `${totalSets}`, "#10B981"], ["TOTAL VOLUME", formatVolume(totalVolume), "#F3F4F6"]];
+
+    kpis.forEach(([label, val, color], idx) => {
+      const left = margin + idx * (kpiW + kpiGap);
+      ctx.fillStyle = "#16191F";
+      drawRoundRect(ctx, left, y, kpiW, kpiH, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#262B35";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#9CA3AF";
+      ctx.font = "bold 19px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(label, left + 22, y + 42);
+
+      ctx.fillStyle = color;
+      ctx.font = "bold 32px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(val, left + 22, y + 94);
+    });
+    y += kpiH + gap;
+
+    if (exercises.length > 0) {
+      ctx.fillStyle = "#16191F";
+      drawRoundRect(ctx, margin, y, cardW, chartH, 20);
+      ctx.fill();
+      ctx.strokeStyle = "#262B35";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#F3F4F6";
+      ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("Exercise Volume Breakdown", margin + 26, y + 48);
+
+      const peak = Math.max(0, ...exercises.map((e) => e.totalVolume));
+      const barLeft = margin + 26;
+      const barW = cardW - 52;
+      let by = y + 80;
+
+      exercises.forEach((ex) => {
+        ctx.fillStyle = "#F3F4F6";
+        ctx.font = "bold 21px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "left";
+        const name = ex.exerciseName.length > 34 ? ex.exerciseName.slice(0, 31) + "..." : ex.exerciseName;
+        ctx.fillText(name, barLeft, by + 18);
+
+        ctx.textAlign = "right";
+        ctx.font = "20px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillText(formatVolume(ex.totalVolume), barLeft + barW, by + 18);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#0D0F12";
+        drawRoundRect(ctx, barLeft, by + 28, barW, 14, 7);
+        ctx.fill();
+
+        const ratio = peak > 0 ? ex.totalVolume / peak : 0.15;
+        const fillW = Math.max(24, barW * ratio);
+        ctx.fillStyle = (peak > 0 && ex.totalVolume >= peak) ? "#10B981" : "#3B82F6";
+        drawRoundRect(ctx, barLeft, by + 28, fillW, 14, 7);
+        ctx.fill();
+
+        by += 58;
+      });
+      y += chartH + gap;
+    }
+
+    ctx.fillStyle = "#16191F";
+    drawRoundRect(ctx, margin, y, cardW, detailH, 20);
+    ctx.fill();
+    ctx.strokeStyle = "#262B35";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (isMarkedRest) {
+      ctx.fillStyle = "#F3F4F6";
+      ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("Rest Day Reason", margin + 26, y + 52);
+
+      ctx.font = "26px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(override.restReason || "Rest day", margin + 26, y + 104);
+
+      ctx.fillStyle = "#9CA3AF";
+      ctx.font = "21px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("Permanent weekly routine unchanged.", margin + 26, y + 148);
+    } else {
+      ctx.fillStyle = "#F3F4F6";
+      ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("Exercise & Set Details", margin + 26, y + 48);
+
+      let ry = y + 76;
+      exercises.forEach((ex, idx) => {
+        if (idx > 0) {
+          ctx.strokeStyle = "#262B35";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(margin + 24, ry - 10);
+          ctx.lineTo(margin + cardW - 24, ry - 10);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#F3F4F6";
+        ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(ex.exerciseName, margin + 26, ry + 26);
+
+        ctx.fillStyle = "#3B82F6";
+        ctx.font = "21px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${ex.totalSets} sets \u00B7 ${ex.totalReps} reps`, margin + cardW - 26, ry + 26);
+        ctx.textAlign = "left";
+
+        let setsText = ex.sets.map((s) => `${formatWeight(s.weightKg)} kg \u00D7 ${s.reps}`).join(", ");
+        if (setsText.length > 68) setsText = setsText.slice(0, 65) + "...";
+        ctx.fillStyle = "#9CA3AF";
+        ctx.font = "21px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillText(setsText, margin + 26, ry + 66);
+        ry += 116;
+      });
+    }
+    y += detailH;
+
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "20px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Generated offline by Fitness Tracker", margin, y + 42);
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const filename = `daily-report-${dateIso}.png`;
+      const file = new File([blob], filename, { type: "image/png" });
+      const text = isMarkedRest
+        ? `Fitness Tracker \u2014 Daily Update (${formatHeaderDate(dateIso)})\nRest Day \u2014 Reason: ${override?.restReason || "Rest day"}`
+        : `Fitness Tracker \u2014 Daily Workout (${formatHeaderDate(dateIso)})\n${workoutTitle} | ${totalSets} sets | ${formatVolume(totalVolume)}`;
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "Fitness Tracker Daily Report", text });
+          return;
+        } catch (_) {}
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }, "image/png");
   }
 
   function renderHistoryProgressHtml() {
