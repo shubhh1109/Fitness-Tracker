@@ -2,6 +2,10 @@
   "use strict";
 
   const STORAGE_KEY = "fitness_tracker_db_v1";
+  const BACKUP_META_KEY = "fitness_tracker_backup_meta_v1";
+  const IDB_NAME = "fitness_tracker_idb";
+  const IDB_STORE = "kv";
+  const BACKUP_INTERVAL_DAYS = 5;
   const WEEKDAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
   const DAY_SHORT = {
     MONDAY: "Mon", TUESDAY: "Tue", WEDNESDAY: "Wed", THURSDAY: "Thu",
@@ -178,14 +182,75 @@
     }
   }
 
+  function daysBetweenIso(fromIso, toIso) {
+    if (!fromIso || !toIso) return 0;
+    const ms = parseIsoDate(toIso).getTime() - parseIsoDate(fromIso).getTime();
+    return Math.floor(ms / (1000 * 60 * 60 * 24));
+  }
+
+  function loadBackupMeta() {
+    try {
+      const raw = localStorage.getItem(BACKUP_META_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    const meta = { lastBackupDate: todayIso(), snoozedUntilDate: null };
+    saveBackupMeta(meta);
+    return meta;
+  }
+
+  function saveBackupMeta(meta) {
+    try {
+      localStorage.setItem(BACKUP_META_KEY, JSON.stringify(meta));
+    } catch (_) {}
+    idbSet(BACKUP_META_KEY, meta);
+  }
+
+  function openIdb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") return reject(new Error("No IDB"));
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const database = req.result;
+        if (!database.objectStoreNames.contains(IDB_STORE)) {
+          database.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function idbSet(key, value) {
+    openIdb().then((database) => {
+      const tx = database.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(value, key);
+    }).catch(() => {});
+  }
+
+  function idbGet(key) {
+    return openIdb().then((database) => new Promise((resolve) => {
+      const tx = database.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    })).catch(() => null);
+  }
+
   function saveDb(db) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     } catch (_) {}
+    idbSet(STORAGE_KEY, db);
   }
 
   // --- App State ---
+  let hadLocalStorageAtBoot = false;
+  try {
+    hadLocalStorageAtBoot = Boolean(localStorage.getItem(STORAGE_KEY));
+  } catch (_) {}
+
   let db = loadDb();
+  let backupMeta = loadBackupMeta();
   const sysToday = todayIso();
   const state = {
     activeTab: "today",
@@ -581,6 +646,23 @@
       `;
     }
 
+    const daysSinceBackup = daysBetweenIso(backupMeta.lastBackupDate, state.systemToday);
+    const isBackupDue = db.workoutLogs.length > 0 &&
+      daysSinceBackup >= BACKUP_INTERVAL_DAYS &&
+      (!backupMeta.snoozedUntilDate || state.systemToday >= backupMeta.snoozedUntilDate);
+
+    if (isBackupDue) {
+      html += `
+        <div class="banner past">
+          <span class="tnum">${daysSinceBackup}-day safety backup due</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="btn-banner-snooze" class="link-btn" style="color:var(--text-secondary)" type="button">Later</button>
+            <button id="btn-banner-backup" class="link-btn" type="button">Save JSON</button>
+          </div>
+        </div>
+      `;
+    }
+
     if (!isRestDay && slots.length > 0) {
       html += `
         <div class="card">
@@ -734,6 +816,12 @@
     });
     document.getElementById("btn-past-back-today")?.addEventListener("click", () => {
       state.selectedDate = state.systemToday;
+      render();
+    });
+    document.getElementById("btn-banner-backup")?.addEventListener("click", () => exportBackupJson());
+    document.getElementById("btn-banner-snooze")?.addEventListener("click", () => {
+      backupMeta.snoozedUntilDate = addDaysIso(state.systemToday, 1);
+      saveBackupMeta(backupMeta);
       render();
     });
     document.getElementById("btn-swap-day")?.addEventListener("click", () => openDaySwapModal(dateIso, activeDay, isOverridden));
@@ -890,7 +978,10 @@
       <div class="card" style="margin-top:6px">
         <strong style="font-size:15px">Offline Backup &amp; Restore</strong>
         <div style="font-size:12px;color:var(--text-secondary);margin-top:4px">
-          Save a local JSON copy to iPhone Files so your workout history stays safe even if Safari data is ever cleared.
+          Workouts auto-save instantly on every tap (dual localStorage + IndexedDB). Export a JSON copy to iPhone Files (Downloads) every ${BACKUP_INTERVAL_DAYS} days for extra safety.
+        </div>
+        <div class="tnum" style="font-size:11px;color:var(--text-secondary);margin-top:6px">
+          Last JSON backup: ${backupMeta.lastBackupDate ? formatShortDate(backupMeta.lastBackupDate) : "Not exported yet"}
         </div>
         <div class="action-row" style="margin-top:10px">
           <button id="btn-export-backup" class="btn-outline" style="flex:1" type="button">Export Backup (.json)</button>
@@ -970,23 +1061,7 @@
     });
 
     document.getElementById("btn-export-backup")?.addEventListener("click", () => {
-      const payload = {
-        app: "Fitness Tracker",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        data: db
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `fitness-tracker-backup-${todayIso()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      state.backupStatus = { ok: true, text: `Exported ${db.workoutLogs.length} logged sets.` };
-      render();
+      exportBackupJson();
     });
 
     document.getElementById("inp-import-backup")?.addEventListener("change", (e) => {
@@ -1735,6 +1810,29 @@
     });
   }
 
+  function exportBackupJson() {
+    const payload = {
+      app: "Fitness Tracker",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: db
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `fitness-tracker-backup-${todayIso()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    backupMeta.lastBackupDate = todayIso();
+    backupMeta.snoozedUntilDate = null;
+    saveBackupMeta(backupMeta);
+    state.backupStatus = { ok: true, text: `Exported ${db.workoutLogs.length} logged sets to Downloads.` };
+    render();
+  }
+
   // --- Boot & Midnight Refresh ---
   function refreshSystemDate() {
     const latest = todayIso();
@@ -1763,6 +1861,22 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  if (!hadLocalStorageAtBoot) {
+    idbGet(STORAGE_KEY).then((storedDb) => {
+      if (storedDb && storedDb.schedules && Array.isArray(storedDb.workoutLogs)) {
+        db = storedDb;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (_) {}
+        render();
+      }
+    });
+    idbGet(BACKUP_META_KEY).then((storedMeta) => {
+      if (storedMeta && storedMeta.lastBackupDate) {
+        backupMeta = storedMeta;
+        render();
+      }
     });
   }
 
