@@ -22,6 +22,14 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html, body {
@@ -59,6 +67,10 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.main-content > * {
+  flex-shrink: 0;
 }
 
 /* Floating Pill Bottom Navigation */
@@ -542,6 +554,7 @@ html, body {
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 2px;
+  flex-shrink: 0;
 }
 
 .day-chip {
@@ -795,6 +808,10 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.picker-list > * {
+  flex-shrink: 0;
 }
 
 .picker-item {

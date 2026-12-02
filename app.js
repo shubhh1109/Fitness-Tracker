@@ -2315,7 +2315,11 @@
             </div>
             <button id="modal-close" class="link-btn" type="button">Close</button>
           </div>
-          <input id="picker-search" class="field" type="text" placeholder="Search exercises or type custom name" />
+          <div class="action-row" style="gap:8px">
+            <input id="picker-search" class="field" style="flex:1" type="text" placeholder="Type new exercise or search..." />
+            <button id="picker-add-custom" class="btn-primary-contrast" type="button" disabled style="white-space:nowrap">+ Add</button>
+          </div>
+          <div style="font-size:11px;color:var(--text-secondary)">Type any new exercise name above &amp; tap <strong>+ Add</strong>, or pick from existing exercises below:</div>
           <div id="picker-items" class="picker-list"></div>
         </div>
       </div>
@@ -2333,15 +2337,19 @@
       render();
     };
 
+    const searchInput = document.getElementById("picker-search");
+    const addCustomBtn = document.getElementById("picker-add-custom");
+
     const drawList = (q) => {
       const trimmed = q.trim();
+      addCustomBtn.disabled = !trimmed;
       const filtered = trimmed ? catalog.filter((n) => n.toLowerCase().includes(trimmed.toLowerCase())) : catalog;
       const exact = catalog.some((n) => n.toLowerCase() === trimmed.toLowerCase());
       const box = document.getElementById("picker-items");
       box.innerHTML = `
         ${trimmed && !exact ? `
-          <button class="picker-item" data-pick="${escapeHtml(trimmed)}" type="button">
-            <span style="color:var(--accent-blue);font-weight:600">+ Add "${escapeHtml(trimmed)}"</span>
+          <button class="picker-item" data-pick="${escapeHtml(trimmed)}" type="button" style="background:var(--mint-lime);color:var(--dark-on-pastel);font-weight:700">
+            <span>+ Add "${escapeHtml(trimmed)}" (Today Only)</span>
           </button>
         ` : ""}
         ${filtered.map((n) => {
@@ -2360,7 +2368,16 @@
     };
 
     drawList("");
-    document.getElementById("picker-search").addEventListener("input", (e) => drawList(e.target.value));
+    searchInput.addEventListener("input", (e) => drawList(e.target.value));
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && searchInput.value.trim()) {
+        e.preventDefault();
+        addPicked(searchInput.value);
+      }
+    });
+    addCustomBtn.addEventListener("click", () => {
+      if (searchInput.value.trim()) addPicked(searchInput.value);
+    });
     document.getElementById("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") closeModal(); });
     document.getElementById("modal-close").addEventListener("click", closeModal);
   }
